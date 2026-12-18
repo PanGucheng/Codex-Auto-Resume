@@ -21,6 +21,8 @@ For changes to the native entry point or installer, run the optional host check 
 
 ```powershell
 py -3 -X utf8 tests/check_native_host.py
+# Repeat with the payload directory printed by installer/Build.ps1 -PayloadOnly
+py -3 -X utf8 tests/check_native_host.py --payload <payload-directory>
 ```
 
 It installs into temporary directories, opens two ephemeral App Server conversations and checks panel discovery, scoped bindings, and the HTML resource. The check starts zero model turns.

@@ -56,7 +56,9 @@ Copy-Item -LiteralPath (Join-Path $repo '.agents/plugins/marketplace.json') -Des
 Copy-Item -LiteralPath $plugin -Destination (Join-Path $marketplace 'plugins') -Recurse -Force
 
 # Include the interpreter, locked packages, code, and plugin files in the immutable runtime identity.
-$inventory = (Get-ChildItem -LiteralPath $runtime -Force -Recurse -File | Sort-Object FullName | ForEach-Object {
+# Setup also transforms the installed manifests. Never reuse a runtime with older launch settings.
+$inventory = (Get-FileHash -LiteralPath (Join-Path $repo 'Install-Panel.ps1')).Hash + [char]10
+$inventory += (Get-ChildItem -LiteralPath $runtime -Force -Recurse -File | Sort-Object FullName | ForEach-Object {
     $_.FullName.Substring($runtime.Length + 1) + ' ' + (Get-FileHash -LiteralPath $_.FullName).Hash
 }) -join [char]10
 $sha256 = [Security.Cryptography.SHA256]::Create()

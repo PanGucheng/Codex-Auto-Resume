@@ -15,10 +15,15 @@ async def main(runtime):
     plugin = runtime / "marketplace" / "plugins" / "codex-auto-resume"
     manifest = json.loads((plugin / "plugin.json").read_text(encoding="utf-8"))
     config = json.loads((plugin / "mcp.json").read_text(encoding="utf-8"))["mcpServers"]["autoresume-panel"]
-    assert Path(config["command"]).samefile(sys.executable)
+    legacy = json.loads((plugin / ".codex-plugin/plugin.json").read_text(encoding="utf-8"))["mcpServers"]["autoresume-panel"]
+    for key in ("command", "args", "cwd", "env"):
+        assert config[key] == legacy[key], key
+    assert config["command"] == "powershell.exe"
+    assert Path(config["env"]["CODEX_AUTO_RESUME_PYTHON"]).samefile(sys.executable)
     assert Path(sys.executable).with_name("pythonw.exe").is_file()
     args = [arg.replace("${PLUGIN_ROOT}", str(plugin)) for arg in config["args"]]
-    server = StdioServerParameters(command=config["command"], args=args, env=dict(os.environ))
+    server = StdioServerParameters(command=config["command"], args=args, env={**os.environ, **config["env"]},
+                                   cwd=config["cwd"].replace("${PLUGIN_ROOT}", str(plugin)))
     async with stdio_client(server) as (read, write):
         async with ClientSession(read, write) as client:
             assert (await client.initialize()).serverInfo.version == manifest["version"]

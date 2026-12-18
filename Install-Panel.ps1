@@ -110,8 +110,16 @@ if ($BundledPayload) {
         foreach ($name in @('mcp.json', '.codex-plugin/plugin.json')) {
             $path = Join-Path $staging "marketplace/plugins/codex-auto-resume/$name"
             $config = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
-            $config.mcpServers.'autoresume-panel'.command = $basePython
-            if ($name -eq 'mcp.json') { $config.mcpServers.'autoresume-panel'.args = @('-B', '${PLUGIN_ROOT}/launch-panel.py') }
+            # Codex skips plugin MCP commands with absolute executable paths.
+            # Keep the interpreter path as data, including spaces and quotes.
+            $server = $config.mcpServers.'autoresume-panel'
+            $server.command = 'powershell.exe'
+            $server | Add-Member -Force -NotePropertyMembers @{
+                args = @('-NoLogo', '-NoProfile', '-NonInteractive', '-Command',
+                         '& $env:CODEX_AUTO_RESUME_PYTHON -B ./launch-panel.py')
+                cwd = '${PLUGIN_ROOT}'
+                env = @{ CODEX_AUTO_RESUME_PYTHON = $basePython }
+            }
             [IO.File]::WriteAllText($path, ($config | ConvertTo-Json -Depth 15), [Text.UTF8Encoding]::new($false))
         }
         New-Item -ItemType File -Path (Join-Path $staging 'ready') | Out-Null

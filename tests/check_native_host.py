@@ -1,28 +1,51 @@
 """Opt-in check of the local plugin through Codex App Server, without model turns."""
 
+import argparse
+from contextlib import contextmanager
 import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from codex_client import AppServer, Connection
 
 
+@contextmanager
+def isolated_install():
+    directory = tempfile.TemporaryDirectory(prefix="autoresume-native-check-")
+    try:
+        yield directory.name
+    finally:
+        # The host's background marketplace clone may briefly retain a Windows file lock.
+        deadline = time.monotonic() + 30
+        while True:
+            try:
+                directory.cleanup()
+                break
+            except PermissionError:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(0.5)
+
+
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--payload", type=Path, help="Test a Windows installer payload instead of source")
+    args = parser.parse_args()
     artifact = Path(__file__).resolve().parents[1]
     codex = Connection.local().resolve_executable()
-    with tempfile.TemporaryDirectory(prefix="autoresume-native-check-") as temp:
+    with isolated_install() as temp:
         home = Path(temp) / "home"
         home.mkdir()
         with patch.dict(os.environ, CODEX_HOME=str(home), LOCALAPPDATA=temp):
             ps = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+            options = ["-BundledPayload", str(args.payload.resolve())] if args.payload else []
             subprocess.run([str(ps), "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
-                            str(artifact / "Install-Panel.ps1"), "-RuntimeOnly"], check=True)
-            subprocess.run([str(codex), "plugin", "marketplace", "add", str(artifact)], check=True)
-            subprocess.run([str(codex), "plugin", "add", "codex-auto-resume@codex-autoresume-local"], check=True)
+                            str(artifact / "Install-Panel.ps1"), *options], check=True)
             with AppServer(Connection(str(home), str(codex)), cwd=temp) as server:
                 keys = []
                 for _ in range(2):

@@ -8,7 +8,7 @@ $sandbox = Join-Path ([IO.Path]::GetTempPath()) ('autoresume-payload-' + [guid]:
 New-Item -ItemType Directory -Path $sandbox | Out-Null
 try {
     $env:LOCALAPPDATA = $sandbox
-    $env:Path = Join-Path $env:SystemRoot 'System32'
+    $env:Path = "$env:SystemRoot\System32;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
     $root = Join-Path $sandbox 'CodexAutoResumeGUI/panel-runtime'
     $previous = Join-Path $root 'v1.2-0000000000000000'
     New-Item -ItemType Directory -Force -Path $previous | Out-Null
